@@ -132,6 +132,11 @@ test('label names map to states', () => {
   assert.equal(normalizeLabel('Class 4'), null);
 });
 
+test('a "no phone" class means working, not phone', () => {
+  for (const n of ['no phone', 'No_Phone', 'nophone', 'not on phone', 'without phone', 'non-phone']) assert.equal(normalizeLabel(n), 'working', n);
+  for (const n of ['phone', 'on phone', 'iPhone', 'pink phone']) assert.equal(normalizeLabel(n), 'phone', n);
+});
+
 test('collect=auto: focus round is working, break is phone, idle is skipped', () => {
   const here = { seen: true, here: true };
   assert.deepEqual(collectLabel('auto', { reachable: true, running: true, focusRound: true }, here), { label: 'working' });

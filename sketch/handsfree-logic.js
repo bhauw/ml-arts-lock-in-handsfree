@@ -110,6 +110,8 @@
   // Map whatever you named your Teachable Machine classes to the 3 states.
   function normalizeLabel(name) {
     const n = String(name || '').toLowerCase();
+    // "no phone" / "not on phone" / "without phone" mean the phone is NOT out
+    if (/\b(no|not|without|non)[\s_-]*(on[\s_-]*)?phone/.test(n)) return 'working';
     if (n.includes('phone')) return 'phone';
     if (n.includes('away') || n.includes('empty') || n.includes('nobody') || n.includes('gone')) return 'away';
     if (n.includes('work') || n.includes('study') || n.includes('desk') || n.includes('focus')) return 'working';
