@@ -28,7 +28,8 @@ const MENUBAR = 'http://127.0.0.1:8779/phone';
 // round starts. The app owns the timer; this page only watches for your phone,
 // and the camera is on only while the app is in focus.
 const WATCH = new URLSearchParams(location.search).has('watch');
-let app = { reachable: false, running: false, focus: false, remaining: 0 };
+// focus: watch the camera now (off when the app's watch setting is off); focusRound: the raw round
+let app = { reachable: false, running: false, focus: false, focusRound: false, remaining: 0 };
 let cameraOn = true, lastPoll = -10;
 // ?trace=1: a test log, one line every 0.5 s, sent to the lock in app
 // (127.0.0.1:8779/trace → ~/Library/Application Support/StudyTimerBar/sketch-trace.jsonl)
@@ -37,8 +38,13 @@ let lastTrace = 0, traceBuf = [], lastEventCount = 0;
 // ?collect=working (or phone / away): while you study, save a mirrored 224×224
 // webcam photo every 3 s via the lock in app to ~/Pictures/lock in training/<label>/,
 // ready to upload into that Teachable Machine class.
+// ?collect=auto: label from the lock in app instead: focus round → working,
+// break → phone. The camera stays on through breaks, frames with nobody in
+// them are skipped, and this tab never sends "phone down?".
 const COLLECT = new URLSearchParams(location.search).get('collect');
-let lastShot = 0, shots = 0;
+const AUTO = COLLECT === 'auto';
+let lastShot = 0;
+const shots = {};
 const shotCanvas = document.createElement('canvas');
 shotCanvas.width = shotCanvas.height = 224;
 let phoneWas = false, lastBeat = 0;
@@ -79,7 +85,7 @@ function startTicker() {
 }
 
 function tick() {
-  if (WATCH) {
+  if (WATCH || AUTO) {
     const t0 = now();
     if (t0 - lastPoll >= 2) { lastPoll = t0; pollApp(); }
     if (!cameraOn) { phoneSignals(t0); return; }
@@ -112,9 +118,16 @@ function collectTick(t) {
   const px = g.getImageData(0, 0, 224, 224).data;
   let sum = 0;
   for (let i = 0; i < px.length; i += 64) sum += px[i] + px[i + 1] + px[i + 2];
-  if (sum / (px.length / 64) / 3 < 12) { status(`Collecting "${COLLECT}": camera looks dark, skipping`); return; }
-  fetch(`http://127.0.0.1:8779/frame?label=${encodeURIComponent(COLLECT)}`, { method: 'POST', body: shotCanvas.toDataURL('image/jpeg', 0.9) })
-    .then(() => { shots++; status(`Collecting "${COLLECT}" photos: ${shots} saved to Pictures/lock in training/${COLLECT}`); })
+  if (sum / (px.length / 64) / 3 < 12) { status(`Collecting (${COLLECT}): camera looks dark, skipping`); return; }
+  const pick = HandsFree.collectLabel(COLLECT, app, presenceCheck ? person : null);
+  if (pick.skip) { status(`Collecting (${COLLECT}): ${pick.skip}, skipping`); return; }
+  const label = pick.label;
+  fetch(`http://127.0.0.1:8779/frame?label=${encodeURIComponent(label)}`, { method: 'POST', body: shotCanvas.toDataURL('image/jpeg', 0.9) })
+    .then(() => {
+      shots[label] = (shots[label] || 0) + 1;
+      const counts = Object.entries(shots).map(([k, n]) => `${n} ${k}`).join(', ');
+      status(`Collecting (${COLLECT}): ${counts} saved to Pictures/lock in training/`);
+    })
     .catch(() => status('Collect mode needs the lock in app open.'));
 }
 
@@ -138,13 +151,14 @@ function traceTick(t) {
 function pollApp() {
   fetch('http://127.0.0.1:8779/session', { cache: 'no-store' })
     .then(r => r.json())
-    .then(j => { app = { reachable: true, running: !!j.running, focus: !!j.focus, remaining: j.remaining || 0 };
+    .then(j => { app = { reachable: true, running: !!j.running, focus: !!j.focus, focusRound: !!j.focus, remaining: j.remaining || 0 };
                  if (j.watch === false) app.focus = false; syncCamera(); })
-    .catch(() => { app = { reachable: false, running: false, focus: false, remaining: 0 }; syncCamera(); });
+    .catch(() => { app = { reachable: false, running: false, focus: false, focusRound: false, remaining: 0 }; syncCamera(); });
 }
 
-// camera on only while the app is in a focus round
+// camera on only while the app is in a focus round (always on while auto-collecting)
 function syncCamera() {
+  if (AUTO) return;
   if (app.focus && !cameraOn) {
     navigator.mediaDevices.getUserMedia({ video: { width: 320, height: 240 } }).then(stream => {
       video.elt.srcObject = stream; video.elt.play().catch(() => {});
@@ -160,7 +174,8 @@ function syncCamera() {
 // 20 s of phone in a row: tell the menu bar app (yellow pulsing ring + one
 // notification); if the app isn't running, the browser notifies instead.
 function phoneSignals(t) {
-  const on = !!snap.phoneAlert;
+  // auto-collect: being on your phone during a break is the point, not an alert
+  const on = !!snap.phoneAlert && !AUTO;
   document.title = on ? '📵 phone down?'
     : WATCH ? (cameraOn ? 'lock in · watching' : 'lock in · camera off')
     : (snap.state === 'focus' ? `${fmt(snap.remaining)} · locked in` : 'lock in, hands-free');

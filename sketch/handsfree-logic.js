@@ -116,7 +116,26 @@
     return null;
   }
 
-  const api = { createHandsFree, normalizeLabel, DEFAULTS };
+  // ?collect: which training folder this photo goes in, or why it's skipped.
+  // "auto" follows the lock in app: focus round = working, break = phone.
+  // person is bodyPose's presence check (null when the check is off).
+  function collectLabel(collect, app, person) {
+    let label = collect;
+    if (collect === 'auto') {
+      if (!app || !app.reachable) return { skip: 'open the lock in app' };
+      if (app.focusRound) label = 'working';
+      else if (app.running) label = 'phone';
+      else return { skip: 'no focus round or break running' };
+    }
+    if (label !== 'away' && person) {
+      if (!person.seen) return { skip: 'bodyPose still loading' };
+      // an empty chair is neither "working" nor "phone"
+      if (!person.here) return { skip: 'nobody in frame' };
+    }
+    return { label };
+  }
+
+  const api = { createHandsFree, normalizeLabel, collectLabel, DEFAULTS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.HandsFree = api;
 })(this);

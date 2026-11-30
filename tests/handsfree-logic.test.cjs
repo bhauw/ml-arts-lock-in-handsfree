@@ -1,6 +1,6 @@
 // node tests/handsfree-logic.test.cjs
 const assert = require('assert');
-const { createHandsFree, normalizeLabel } = require('../sketch/handsfree-logic.js');
+const { createHandsFree, normalizeLabel, collectLabel } = require('../sketch/handsfree-logic.js');
 
 function run(hf, label, from, to, conf = 0.9) {
   let snap;
@@ -130,6 +130,29 @@ test('label names map to states', () => {
   assert.equal(normalizeLabel('Away'), 'away');
   assert.equal(normalizeLabel('Working'), 'working');
   assert.equal(normalizeLabel('Class 4'), null);
+});
+
+test('collect=auto: focus round is working, break is phone, idle is skipped', () => {
+  const here = { seen: true, here: true };
+  assert.deepEqual(collectLabel('auto', { reachable: true, running: true, focusRound: true }, here), { label: 'working' });
+  assert.deepEqual(collectLabel('auto', { reachable: true, running: true, focusRound: false }, here), { label: 'phone' });
+  assert.ok(collectLabel('auto', { reachable: true, running: false, focusRound: false }, here).skip);
+  assert.ok(collectLabel('auto', { reachable: false }, here).skip);
+});
+
+test('collect=auto: the watch setting being off does not turn focus into break', () => {
+  // the app sends watch:false → app.focus is false, but focusRound keeps the real round
+  const app = { reachable: true, running: true, focus: false, focusRound: true };
+  assert.deepEqual(collectLabel('auto', app, { seen: true, here: true }), { label: 'working' });
+});
+
+test('collect skips an empty chair, except for the away class', () => {
+  const nobody = { seen: true, here: false };
+  assert.ok(collectLabel('working', null, nobody).skip);
+  assert.ok(collectLabel('auto', { reachable: true, running: true, focusRound: false }, nobody).skip);
+  assert.deepEqual(collectLabel('away', null, nobody), { label: 'away' });
+  assert.ok(collectLabel('phone', null, { seen: false, here: false }).skip, 'waits for bodyPose');
+  assert.deepEqual(collectLabel('working', null, null), { label: 'working' }, 'presence check off');
 });
 
 console.log(`\n${passed} passed`);
