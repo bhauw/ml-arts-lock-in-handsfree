@@ -108,6 +108,11 @@ function collectTick(t) {
   g.save(); g.translate(224, 0); g.scale(-1, 1);   // mirrored, like the model sees it
   g.drawImage(v, (v.videoWidth - side) / 2, (v.videoHeight - side) / 2, side, side, 0, 0, 224, 224);
   g.restore();
+  // Skip black frames (camera asleep or lid shut): 12,700 of the first 14,252 were black.
+  const px = g.getImageData(0, 0, 224, 224).data;
+  let sum = 0;
+  for (let i = 0; i < px.length; i += 64) sum += px[i] + px[i + 1] + px[i + 2];
+  if (sum / (px.length / 64) / 3 < 12) { status(`Collecting "${COLLECT}": camera looks dark, skipping`); return; }
   fetch(`http://127.0.0.1:8779/frame?label=${encodeURIComponent(COLLECT)}`, { method: 'POST', body: shotCanvas.toDataURL('image/jpeg', 0.9) })
     .then(() => { shots++; status(`Collecting "${COLLECT}" photos: ${shots} saved to Pictures/lock in training/${COLLECT}`); })
     .catch(() => status('Collect mode needs the lock in app open.'));
