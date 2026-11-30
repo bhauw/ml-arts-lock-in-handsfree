@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>lock in · model test</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Silkscreen&display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/ml5@1.4.0/dist/ml5.min.js"></script>
+  <style>
+    :root{--bg:#0b0e22;--panel:#151a3acc;--line:#ffffff26;--ink:#eef1ff;--soft:#b9c0e6;--focus:#9fd3ff;--mint:#a6f0cf;--wait:#c9b8ff;--gold:#ffd98a;--grey:#ffffff40}
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 system-ui,sans-serif}
+    main{max-width:760px;margin:0 auto;padding:28px 16px 60px}
+    h1,h2,.eyebrow{font-family:"Silkscreen",ui-monospace,monospace;font-weight:400}
+    .eyebrow{font-size:11px;letter-spacing:1px;color:var(--soft)}
+    h1{font-size:28px;line-height:1.1;margin:4px 0 8px;color:var(--focus)}
+    h2{font-size:12px;letter-spacing:.5px;color:var(--wait);margin:22px 0 6px}
+    p{margin:6px 0;color:var(--soft)}
+    .small{font-size:12px}
+    input[type=text]{font:inherit;width:100%;padding:7px 9px;border-radius:7px;border:1px solid var(--line);background:#ffffff10;color:var(--ink)}
+    .pick{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:8px 0}
+    .pick b{min-width:9em}
+    .pick input{font:inherit;color:var(--soft);max-width:100%}
+    button{font:inherit;cursor:pointer;border:1px solid var(--focus);border-radius:7px;padding:8px 14px;background:var(--focus);color:var(--bg);margin-top:14px}
+    button:disabled{opacity:.5;cursor:default}
+    #status{color:var(--ink);min-height:1.5em}
+    .card{border:1px solid var(--line);border-radius:14px;background:var(--panel);padding:14px 16px;margin:16px 0}
+    .card .model{font:12px ui-monospace,monospace;color:var(--soft);word-break:break-all}
+    .score{font-family:"Silkscreen",monospace;color:var(--mint);font-size:20px;margin:8px 0 2px}
+    .set{margin-top:14px}
+    .bar{display:flex;height:10px;border-radius:5px;overflow:hidden;background:#ffffff12;margin:6px 0}
+    .bar span{display:block}
+    .working{background:var(--mint)} .phone{background:var(--gold)} .away{background:var(--wait)} .unsure{background:var(--grey)}
+    .misses{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;margin-top:8px}
+    .misses figure{margin:0}
+    .misses img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:6px;display:block}
+    .misses figcaption{font:11px/1.3 ui-monospace,monospace;color:var(--soft);margin-top:3px}
+  </style>
+</head>
+<body>
+<main>
+  <div class="eyebrow">lock in, hands-free · model test</div>
+  <h1>How often is it right?</h1>
+  <p>Run a Teachable Machine model on folders of photos it never trained on, and count how often it calls them right. Photos are read inside this page; nothing is uploaded.</p>
+
+  <h2>1 · model</h2>
+  <input type="text" id="modelUrl" value="model/" aria-label="Model link">
+  <p class="small">Leave it as <b>model/</b> to test the model the sketch uses now. Paste a Teachable Machine link to test a new one, then compare the two cards.</p>
+
+  <h2>2 · test photos</h2>
+  <p class="small">Pick folders from a session the model did <b>not</b> train on (for example a different break, or a different day).</p>
+  <label class="pick"><b>working photos</b><input type="file" id="working" webkitdirectory multiple><span id="workingCount" class="small"></span></label>
+  <label class="pick"><b>phone photos</b><input type="file" id="phone" webkitdirectory multiple><span id="phoneCount" class="small"></span></label>
+
+  <button id="run">Test</button>
+  <p id="status"></p>
+  <div id="results"></div>
+</main>
+<script src="handsfree-logic.js?v=11"></script>
+<script src="test.js?v=1"></script>
+</body>
+</html>
