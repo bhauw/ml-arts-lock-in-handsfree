@@ -101,6 +101,9 @@
         remaining: Math.max(0, o.focusLength - s.elapsed),
         countdown: s.state === 'starting' ? Math.max(0, s.startAt - (s.lastT || 0)) : 0,
         label: s.runLabel, corrections: s.corrections, events: s.events.slice(-6),
+        // seconds of the current phone run (0 = not on the phone), for the orb's countdown
+        phoneFor: s.phoneSince !== null && s.lastT !== null ? Math.max(0, s.lastT - s.phoneSince) : 0,
+        away: s.state === 'paused',
       };
     }
 

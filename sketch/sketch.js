@@ -47,7 +47,7 @@ let lastShot = 0;
 const shots = {};
 const shotCanvas = document.createElement('canvas');
 shotCanvas.width = shotCanvas.height = 224;
-let phoneWas = false, lastBeat = 0;
+let phoneWas = false, lastBeat = 0, secsSent = -1, awayWas = null;
 let busyTM = false, busyPose = false, poseReady = false, lastUpdate = 0;
 
 function setup() {
@@ -184,6 +184,21 @@ function phoneSignals(t) {
     phoneWas = on; lastBeat = t;
     fetch(MENUBAR, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ phone: on }) })
       .catch(() => { if (first) browserNotify(); });
+  }
+  // The orb counts down: send whole seconds on the phone (0 when it's down), once a second.
+  // Old app versions ignore "seconds" and keep using the 20 s alert above.
+  const secs = Math.floor(snap.phoneFor || 0);
+  if (secs !== secsSent) {
+    if (secs > 0 || secsSent > 0) {
+      fetch(MENUBAR, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ phone: secs > 0, seconds: secs }) }).catch(() => {});
+    }
+    secsSent = secs;
+  }
+  // Away (the timer paused because you stepped out): the orb freezes.
+  const away = !!snap.away;
+  if (away !== awayWas) {
+    awayWas = away;
+    fetch(MENUBAR.replace('/phone', '/away'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ away }) }).catch(() => {});
   }
 }
 
